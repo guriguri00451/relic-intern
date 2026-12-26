@@ -7,7 +7,7 @@ revoke update on public.sessions from anon;
 revoke update on public.sessions from authenticated;
 grant update (ended_at) on public.sessions to authenticated;
 
--- 2. brand を既知の値に限定する。補正ロジックが brand で分岐するため、不正値は集計を壊す。
+-- 2. brand を既知の値に限定する。アプリの Brand 型（dam | joysound）と DB の値がずれるのを防ぐ。
 alter table public.sessions
   add constraint sessions_brand_check check (brand in ('dam', 'joysound'));
 
