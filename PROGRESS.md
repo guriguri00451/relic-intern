@@ -1,0 +1,17 @@
+# PROGRESS
+
+統合ブランチ: `orch/mvp`
+
+| 日時 | タスク | 担当 | 段階 | 結果 | メモ |
+|---|---|---|---|---|---|
+| 2026-12-26 | T-001 雛形 | Sonnet | 第1 | completed | lint=eslint+typescript-eslint, TS ~5.9 固定 |
+| 2026-12-26 | T-003 モードマスタ | Sonnet | 第1 | completed | 16テスト |
+| 2026-12-26 | T-004 補正ロジック | Sonnet | 第1 | completed | 過去平均は素点の平均（仕様どおり）。同セッション同曲複数回は1曲扱い。毎回再計算のO(n²)は記録増で要注意 |
+| 2026-12-26 | T-002 スキーマ・RLS | Sonnet+Opusレビュー | 第1+最終レビュー | completed | Opus: OK。任意指摘は下記 |
+
+## T-002 Opus 指摘（未対応・人間が SQL 適用前に判断）
+- [SHOULD] sessions の update が ended_at 以外も書き換え可 → `revoke update on sessions from authenticated; grant update (ended_at) on sessions to authenticated;`
+- [SHOULD] brand に check 制約なし → `check (brand in ('dam','joysound'))`、`check (ended_at is null or ended_at >= started_at)`
+- [COULD] user_id の FK に `on delete cascade` なし
+- [COULD] scores.user_id と session の user_id 一致を複合 FK で保証
+- [NIT] ポリシーの `auth.uid()` を `(select auth.uid())` に
