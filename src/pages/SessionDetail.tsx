@@ -1,4 +1,277 @@
-// TODO(T-006): 後続タスクで中身を置換する（名前付き export は維持）
+import { useEffect, useMemo, useState, type FormEvent } from 'react'
+import { Link, useParams } from 'react-router'
+import { Button } from '@/components/ui/button'
+import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
+import { Input } from '@/components/ui/input'
+import { Label } from '@/components/ui/label'
+import {
+  buildSongRows,
+  formatScore,
+  parseScoreInput,
+  songPath,
+  toScoreInput,
+  toSessionInput,
+  uniqueSongTitles,
+} from '@/components/session/sessionView'
+import { describeSessionOffset, sessionOffset } from '@/lib/correction'
+import type { ScoreRow, SessionRow } from '@/lib/database.types'
+import { repository } from '@/lib/repository'
+import { getScoringMode, type ScoringModeId } from '@/lib/scoringModes'
+
+type LoadState =
+  | { phase: 'loading' }
+  | { phase: 'error'; message: string }
+  | { phase: 'notFound' }
+  | { phase: 'ready' }
+
+function scoringModeLabel(id: string): string {
+  try {
+    return getScoringMode(id as ScoringModeId).label
+  } catch {
+    return id
+  }
+}
+
+function errorMessage(error: unknown, fallback: string): string {
+  return error instanceof Error ? error.message : fallback
+}
+
+// id が変わったら状態ごと作り直す（effect 内で loading に戻す setState を避けるため key で分離）
 export function SessionDetail() {
-  return <h1 className="text-xl font-semibold">セッション履歴</h1>
+  const { id = '' } = useParams()
+  return <SessionDetailContent key={id} id={id} />
+}
+
+function SessionDetailContent({ id }: { id: string }) {
+  const [load, setLoad] = useState<LoadState>({ phase: 'loading' })
+  const [session, setSession] = useState<SessionRow | null>(null)
+  const [allSessions, setAllSessions] = useState<SessionRow[]>([])
+  const [allScores, setAllScores] = useState<ScoreRow[]>([])
+  const [songTitle, setSongTitle] = useState('')
+  const [scoreText, setScoreText] = useState('')
+  const [formError, setFormError] = useState<string | null>(null)
+  const [isSubmitting, setIsSubmitting] = useState(false)
+  const [isEnding, setIsEnding] = useState(false)
+
+  useEffect(() => {
+    let isCurrent = true
+    Promise.all([repository.getSession(id), repository.listSessions(), repository.listScores()])
+      .then(([found, sessions, scores]) => {
+        if (!isCurrent) return
+        setSession(found)
+        setAllSessions(sessions)
+        setAllScores(scores)
+        setLoad(found ? { phase: 'ready' } : { phase: 'notFound' })
+      })
+      .catch((error: unknown) => {
+        if (!isCurrent) return
+        setLoad({ phase: 'error', message: errorMessage(error, '読み込みに失敗しました') })
+      })
+    return () => {
+      isCurrent = false
+    }
+  }, [id])
+
+  const sessionInputs = useMemo(() => allSessions.map(toSessionInput), [allSessions])
+  const scoreInputs = useMemo(() => allScores.map(toScoreInput), [allScores])
+  const rows = useMemo(
+    () => buildSongRows(id, sessionInputs, scoreInputs),
+    [id, sessionInputs, scoreInputs],
+  )
+  const songTitles = useMemo(() => uniqueSongTitles(scoreInputs), [scoreInputs])
+
+  if (load.phase === 'loading') {
+    return (
+      <p role="status" className="text-sm text-muted-foreground">
+        読み込み中…
+      </p>
+    )
+  }
+  if (load.phase === 'error') {
+    return (
+      <p role="alert" className="text-sm text-destructive">
+        {load.message}
+      </p>
+    )
+  }
+  if (load.phase === 'notFound' || !session) {
+    return (
+      <div className="space-y-3">
+        <p>来店が見つかりません</p>
+        <Link to="/" className="text-sm text-primary underline-offset-4 hover:underline">
+          ダッシュボードへ戻る
+        </Link>
+      </div>
+    )
+  }
+
+  const isOngoing = session.ended_at === null
+
+  async function handleAddScore(event: FormEvent) {
+    event.preventDefault()
+    const title = songTitle.trim()
+    if (!title) {
+      setFormError('曲名を入力してください')
+      return
+    }
+    const parsed = parseScoreInput(scoreText)
+    if ('error' in parsed) {
+      setFormError(parsed.error)
+      return
+    }
+    setIsSubmitting(true)
+    setFormError(null)
+    try {
+      const added = await repository.addScore({
+        session_id: id,
+        song_title: title,
+        raw_score: parsed.value,
+      })
+      setAllScores((current) => [...current, added])
+      setSongTitle('')
+      setScoreText('')
+    } catch (error) {
+      setFormError(errorMessage(error, '記録の追加に失敗しました'))
+    } finally {
+      setIsSubmitting(false)
+    }
+  }
+
+  async function handleEnd() {
+    if (!window.confirm('この来店を終了しますか？終了すると曲を追加できません。')) return
+    setIsEnding(true)
+    setFormError(null)
+    try {
+      const ended = await repository.endSession(id)
+      setSession(ended)
+      setAllSessions((current) => current.map((s) => (s.id === ended.id ? ended : s)))
+    } catch (error) {
+      setFormError(errorMessage(error, '来店の終了に失敗しました'))
+    } finally {
+      setIsEnding(false)
+    }
+  }
+
+  const offsetText = describeSessionOffset(sessionOffset(id, sessionInputs, scoreInputs))
+
+  return (
+    <div className="mx-auto w-full max-w-4xl space-y-6">
+      <div className="space-y-1">
+        <h1 className="text-xl font-semibold">{session.store_name || '来店'}</h1>
+        <p className="text-sm text-muted-foreground">
+          {scoringModeLabel(session.scoring_mode)}
+          {session.machine_model ? ` / ${session.machine_model}` : ''}
+          {' / '}
+          {new Date(session.started_at).toLocaleString('ja-JP')}
+          {isOngoing ? '（進行中）' : '（終了）'}
+        </p>
+      </div>
+
+      <div className="grid gap-6 lg:grid-cols-2">
+        {isOngoing && (
+          <Card>
+            <CardHeader>
+              <CardTitle>曲を追加</CardTitle>
+            </CardHeader>
+            <CardContent>
+              <form onSubmit={(event) => void handleAddScore(event)} className="space-y-4">
+                <div className="space-y-2">
+                  <Label htmlFor="song-title">曲名</Label>
+                  <Input
+                    id="song-title"
+                    list="song-titles"
+                    value={songTitle}
+                    maxLength={100}
+                    onChange={(event) => setSongTitle(event.target.value)}
+                    className="h-12 text-base"
+                  />
+                  <datalist id="song-titles">
+                    {songTitles.map((title) => (
+                      <option key={title} value={title} />
+                    ))}
+                  </datalist>
+                </div>
+                <div className="space-y-2">
+                  <Label htmlFor="raw-score">点数（0〜100）</Label>
+                  <Input
+                    id="raw-score"
+                    inputMode="decimal"
+                    value={scoreText}
+                    onChange={(event) => setScoreText(event.target.value)}
+                    className="h-14 font-mono text-2xl"
+                    placeholder="93.457"
+                  />
+                </div>
+                {formError && (
+                  <p role="alert" className="text-sm text-destructive">
+                    {formError}
+                  </p>
+                )}
+                <Button type="submit" className="h-12 w-full text-base" disabled={isSubmitting}>
+                  {isSubmitting ? '追加中…' : '追加'}
+                </Button>
+              </form>
+            </CardContent>
+          </Card>
+        )}
+
+        <Card className={isOngoing ? undefined : 'lg:col-span-2'}>
+          <CardHeader>
+            <CardTitle>曲一覧</CardTitle>
+          </CardHeader>
+          <CardContent className="space-y-4">
+            {!isOngoing && <p className="text-sm font-medium">{offsetText}</p>}
+            {rows.length === 0 ? (
+              <p className="text-sm text-muted-foreground">まだ記録がありません。</p>
+            ) : (
+              <ul className="divide-y">
+                {rows.map((row) => (
+                  <li key={row.id} className="flex items-center justify-between gap-3 py-3">
+                    <div className="min-w-0 space-y-1">
+                      <Link
+                        to={songPath(row.songTitle)}
+                        className="block truncate font-medium text-primary underline-offset-4 hover:underline"
+                      >
+                        {row.songTitle}
+                      </Link>
+                      {!isOngoing && row.isBest && (
+                        <span className="inline-block rounded-full bg-primary px-2 py-0.5 text-xs text-primary-foreground">
+                          補正込みで自己ベスト更新！
+                        </span>
+                      )}
+                    </div>
+                    <div className="shrink-0 text-right">
+                      <div className="font-mono text-xs text-muted-foreground tabular-nums">
+                        素点 {formatScore(row.rawScore)}
+                      </div>
+                      <div className="font-mono text-xl font-bold tabular-nums">
+                        {isOngoing ? '暫定 ' : '実質 '}
+                        {formatScore(row.effective)}
+                      </div>
+                    </div>
+                  </li>
+                ))}
+              </ul>
+            )}
+            {isOngoing ? (
+              <div className="space-y-2">
+                <Button
+                  variant="outline"
+                  className="h-11 w-full"
+                  disabled={isEnding}
+                  onClick={() => void handleEnd()}
+                >
+                  {isEnding ? '終了中…' : '終了'}
+                </Button>
+              </div>
+            ) : (
+              <Link to="/" className="inline-block text-sm text-primary underline-offset-4 hover:underline">
+                ダッシュボードへ戻る
+              </Link>
+            )}
+          </CardContent>
+        </Card>
+      </div>
+    </div>
+  )
 }
