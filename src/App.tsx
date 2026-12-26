@@ -1,4 +1,4 @@
-import { BrowserRouter, Route, Routes } from 'react-router'
+import { BrowserRouter, Navigate, Route, Routes } from 'react-router'
 import { AppLayout } from '@/components/layout/AppLayout'
 import { ProtectedRoute, PublicOnlyRoute } from '@/components/layout/ProtectedRoute'
 import { AuthProvider } from '@/lib/auth'
@@ -29,6 +29,7 @@ export default function App() {
               <Route path="/songs/:songTitle" element={<SongDetail />} />
             </Route>
           </Route>
+          <Route path="*" element={<Navigate to="/" replace />} />
         </Routes>
       </AuthProvider>
     </BrowserRouter>

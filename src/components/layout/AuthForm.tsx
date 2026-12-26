@@ -11,7 +11,8 @@ type AuthFormProps = {
   submitLabel: string
   submittingLabel: string
   passwordAutoComplete: 'current-password' | 'new-password'
-  onSubmit: (email: string, password: string) => Promise<void>
+  // 文字列を返すと、エラーではなく案内として画面に表示する
+  onSubmit: (email: string, password: string) => Promise<string | void>
   footer: ReactNode
 }
 
@@ -26,6 +27,7 @@ export function AuthForm({
   const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
   const [errorMessage, setErrorMessage] = useState<string | null>(null)
+  const [noticeMessage, setNoticeMessage] = useState<string | null>(null)
   const [isSubmitting, setIsSubmitting] = useState(false)
 
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
@@ -35,9 +37,11 @@ export function AuthForm({
       return
     }
     setErrorMessage(null)
+    setNoticeMessage(null)
     setIsSubmitting(true)
     try {
-      await onSubmit(email, password)
+      const notice = await onSubmit(email, password)
+      setNoticeMessage(typeof notice === 'string' ? notice : null)
     } catch (error) {
       setErrorMessage(error instanceof Error ? error.message : '認証に失敗しました')
     } finally {
@@ -81,6 +85,11 @@ export function AuthForm({
             {errorMessage && (
               <p role="alert" className="text-sm text-destructive">
                 {errorMessage}
+              </p>
+            )}
+            {noticeMessage && (
+              <p role="status" className="text-sm">
+                {noticeMessage}
               </p>
             )}
             <Button type="submit" disabled={isSubmitting}>

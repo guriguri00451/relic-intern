@@ -8,7 +8,7 @@ type AuthContextValue = {
   session: Session | null
   user: User | null
   isLoading: boolean
-  signUp: (email: string, password: string) => Promise<void>
+  signUp: (email: string, password: string) => Promise<{ needsEmailConfirmation: boolean }>
   signIn: (email: string, password: string) => Promise<void>
   signOut: () => Promise<void>
 }
@@ -75,8 +75,10 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       isLoading,
       // 確認メールOFF前提のため、成功すれば onAuthStateChange 経由でログイン状態になる
       signUp: async (email, password) => {
-        const { error } = await supabase.auth.signUp({ email, password })
+        const { data, error } = await supabase.auth.signUp({ email, password })
         if (error) throw new Error(toAuthErrorMessage(error))
+        // 確認メールONの設定だと session が返らず、ログイン状態にならない
+        return { needsEmailConfirmation: data.session === null }
       },
       signIn: async (email, password) => {
         const { error } = await supabase.auth.signInWithPassword({ email, password })

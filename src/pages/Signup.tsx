@@ -9,7 +9,12 @@ export function Signup() {
       submitLabel="登録する"
       submittingLabel="登録中…"
       passwordAutoComplete="new-password"
-      onSubmit={signUp}
+      onSubmit={async (email, password) => {
+        const { needsEmailConfirmation } = await signUp(email, password)
+        if (needsEmailConfirmation) {
+          return '確認メールを送信しました。メール内のリンクを開いてからログインしてください'
+        }
+      }}
       footer={
         <>
           登録済みの場合は <AuthLink to="/login">ログイン</AuthLink>
