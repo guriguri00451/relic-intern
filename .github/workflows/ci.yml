@@ -1,0 +1,48 @@
+name: CI
+
+on:
+  pull_request:
+    branches: [main, publish]
+  push:
+    branches: [main, publish]
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npm run lint
+      # VITE_* はビルド時に埋め込まれるだけで CI では接続しないため、ダミー値で十分
+      - run: npm run build
+        env:
+          VITE_SUPABASE_URL: https://example.supabase.co
+          VITE_SUPABASE_ANON_KEY: ci-dummy-key
+      - run: npm test
+
+  # Rulesets では「どのブランチからの PR か」を制限できないので、ここで担保する。
+  # main 向け PR では skipped になり、必須チェックとしては成功扱いになる。
+  publish-source:
+    if: github.event_name == 'pull_request' && github.base_ref == 'publish'
+    runs-on: ubuntu-latest
+    steps:
+      - name: Ensure PR to publish comes from main
+        env:
+          HEAD_REF: ${{ github.head_ref }}
+          HEAD_REPO: ${{ github.event.pull_request.head.repo.full_name }}
+        run: |
+          if [ "$HEAD_REF" != "main" ] || [ "$HEAD_REPO" != "${{ github.repository }}" ]; then
+            echo "::error::publish への PR は main ブランチからのみ受け付けます (head: $HEAD_REPO:$HEAD_REF)"
+            exit 1
+          fi
