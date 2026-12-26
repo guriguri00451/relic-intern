@@ -25,3 +25,9 @@ dist-ssr
 .env
 .env*.local
 .vercel
+
+# generated / large artifacts
+scripts/voice/wav/
+scripts/voice/samples/
+assets/
+supabase/.temp/
