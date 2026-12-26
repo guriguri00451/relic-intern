@@ -13,7 +13,6 @@ import {
 import {
   buildSongSeries,
   computeSongStats,
-  decodeSongTitle,
   formatScore,
 } from '@/components/history/historyData'
 import type { ScoreRow, SessionRow } from '@/lib/database.types'
@@ -91,17 +90,10 @@ function SongDetailBody({ songTitle }: { songTitle: string }) {
 }
 
 export function SongDetail() {
-  const { songTitle: param } = useParams()
-  const songTitle = decodeSongTitle(param)
+  // useParams は既にデコード済みの値を返すため、再デコードしない（% を含む曲名が壊れる）
+  const { songTitle } = useParams()
 
-  if (songTitle === null) {
-    return (
-      <div className="space-y-3">
-        <p>曲が見つかりません</p>
-        <Link to="/history" className="text-primary hover:underline">履歴へ</Link>
-      </div>
-    )
-  }
+  if (songTitle === undefined) return <p>曲が見つかりません</p>
   return (
     <div className="space-y-4">
       <h1 className="break-words text-xl font-semibold">{songTitle}</h1>

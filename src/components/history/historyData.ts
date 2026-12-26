@@ -92,16 +92,6 @@ export function filterRowsByTitle(rows: HistoryRow[], query: string): HistoryRow
   return rows.filter((row) => row.songTitle.toLowerCase().includes(needle))
 }
 
-/** デコード失敗（不正な % シーケンス）は null */
-export function decodeSongTitle(param: string | undefined): string | null {
-  if (param === undefined) return null
-  try {
-    return decodeURIComponent(param)
-  } catch {
-    return null
-  }
-}
-
 export function songPath(songTitle: string): string {
   return `/songs/${encodeURIComponent(songTitle)}`
 }

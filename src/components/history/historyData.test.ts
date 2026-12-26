@@ -4,7 +4,6 @@ import {
   buildHistoryRows,
   buildSongSeries,
   computeSongStats,
-  decodeSongTitle,
   filterRowsByTitle,
   formatScore,
   songPath,
@@ -63,11 +62,8 @@ describe('filterRowsByTitle', () => {
   it('returns none when nothing matches', () => expect(filterRowsByTitle(rows, 'zzz')).toEqual([]))
 })
 
-describe('decodeSongTitle', () => {
-  it('decodes encoded titles', () => expect(decodeSongTitle(encodeURIComponent('夜に駆ける/100%'))).toBe('夜に駆ける/100%'))
-  it('returns null for malformed input', () => expect(decodeSongTitle('%E0%A4%A')).toBeNull())
-  it('returns null for undefined', () => expect(decodeSongTitle(undefined)).toBeNull())
-  it('round-trips with songPath', () => expect(songPath('A B')).toBe('/songs/A%20B'))
+describe('songPath', () => {
+  it('encodes the title', () => expect(songPath('A B')).toBe('/songs/A%20B'))
 })
 
 describe('buildSongSeries / computeSongStats', () => {

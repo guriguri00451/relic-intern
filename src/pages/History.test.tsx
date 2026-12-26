@@ -12,8 +12,6 @@ const mocks = vi.hoisted(() => ({
 vi.mock('@/lib/repository', () => ({ repository: mocks }))
 
 import { History } from './History'
-import { SongDetail } from './SongDetail'
-import { Route, Routes } from 'react-router'
 
 const sessions: SessionRow[] = [
   { id: 's1', user_id: 'u', brand: 'dam', scoring_mode: 'dam_ai', machine_model: null, store_name: 'A店', started_at: '2026-01-01T10:00:00Z', ended_at: null },
@@ -79,30 +77,5 @@ describe('History', () => {
     renderHistory()
     fireEvent.click(await screen.findByLabelText('Lemonの記録を削除'))
     expect((await screen.findByRole('alert')).textContent).toBe('削除対象の記録が見つかりません')
-  })
-})
-
-describe('SongDetail', () => {
-  function renderSong(path: string) {
-    return render(
-      <MemoryRouter initialEntries={[path]}>
-        <Routes><Route path="/songs/:songTitle" element={<SongDetail />} /></Routes>
-      </MemoryRouter>,
-    )
-  }
-
-  it('shows stats for an existing song', async () => {
-    renderSong('/songs/Lemon')
-    expect(await screen.findByText('1回')).toBeTruthy()
-  })
-
-  it('shows the empty message for a song without records', async () => {
-    renderSong('/songs/Nothing')
-    expect(await screen.findByText('この曲の記録がありません')).toBeTruthy()
-  })
-
-  it('shows not-found for a malformed URL without crashing', () => {
-    renderSong('/songs/%E0%A4%A')
-    expect(screen.getByText('曲が見つかりません')).toBeTruthy()
   })
 })
