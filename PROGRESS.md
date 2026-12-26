@@ -20,3 +20,4 @@
 | 2026-12-26 | T-008 ダッシュボード | Sonnet | 第1 | needs-human-review | 実Supabaseが無く第2段階(スクショ)不可。人間が / を確認 |
 | 2026-12-26 | T-009 履歴・曲別推移 | Sonnet | 第1 | needs-human-review | 指示役の仕様ミス(useParamsは既にデコード済み)で二重デコード→修正済み。削除はwindow.confirm。一覧はカード形式のみ |
 | 2026-12-26 | T-007 来店開始・セッション | Sonnet | 第1 | needs-human-review | native select 採用。実Supabase無しで第2段階不可 |
+| 2026-12-26 | T-011 harden.sql | Sonnet | 第1(指示役がSQL確認) | completed | Opus指摘のSHOULD2件を別マイグレーションに。人間が init→harden の順に適用 |
