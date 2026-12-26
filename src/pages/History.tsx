@@ -1,7 +1,8 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import { Link } from 'react-router'
 import { Button } from '@/components/ui/button'
-import { Card } from '@/components/ui/card'
+import { Search, Trash2 } from 'lucide-react'
+import { PageHeader } from '@/components/layout/PageHeader'
 import { Input } from '@/components/ui/input'
 import {
   buildHistoryRows,
@@ -66,63 +67,62 @@ export function History() {
   if (loadError) {
     return (
       <div className="space-y-3">
-        <h1 className="text-xl font-semibold">履歴</h1>
+        <PageHeader title="履歴" />
         <p role="alert" className="text-destructive">{loadError}</p>
         <Button variant="outline" onClick={() => void load()}>再読み込み</Button>
       </div>
     )
   }
-  if (!data) return <p className="text-muted-foreground">読み込み中…</p>
+  if (!data) return <p className="py-16 text-center text-sm text-muted-foreground">読み込み中…</p>
 
   return (
-    <div className="space-y-4">
-      <h1 className="text-xl font-semibold">履歴</h1>
-      <Input
-        type="search"
-        placeholder="曲名で絞り込み"
-        aria-label="曲名で絞り込み"
-        value={query}
-        onChange={(event) => setQuery(event.target.value)}
-      />
-      {deleteError && <p role="alert" className="text-destructive">{deleteError}</p>}
+    <div className="space-y-6">
+      <PageHeader title="履歴" meta={rows.length > 0 ? `${rows.length}曲の記録` : undefined} />
+      <div className="relative">
+        <Search aria-hidden className="pointer-events-none absolute top-1/2 left-3.5 size-4 -translate-y-1/2 text-muted-foreground" />
+        <Input
+          type="search"
+          placeholder="曲名で絞り込み"
+          aria-label="曲名で絞り込み"
+          value={query}
+          onChange={(event) => setQuery(event.target.value)}
+          className="h-11 rounded-full bg-muted pl-10 border-transparent"
+        />
+      </div>
+      {deleteError && <p role="alert" className="text-sm text-destructive">{deleteError}</p>}
       {rows.length === 0 ? (
-        <p className="text-muted-foreground">まだ記録がありません</p>
+        <p className="py-10 text-center text-muted-foreground">まだ記録がありません</p>
       ) : visibleRows.length === 0 ? (
-        <p className="text-muted-foreground">該当する記録がありません</p>
+        <p className="py-10 text-center text-muted-foreground">該当する記録がありません</p>
       ) : (
-        <ul className="grid gap-3 lg:grid-cols-2">
+        <ul className="divide-y border-y lg:grid lg:grid-cols-2 lg:gap-x-10 lg:divide-y-0 lg:border-y-0">
           {visibleRows.map((row) => (
-            <li key={row.id}>
-              <Card className="gap-2 p-4">
-                <div className="flex items-start justify-between gap-2">
-                  <Link to={songPath(row.songTitle)} className="min-w-0 break-words font-medium text-primary hover:underline">
-                    {row.songTitle}
-                  </Link>
-                  <Button
-                    variant="outline"
-                    size="sm"
-                    disabled={deletingId !== null}
-                    onClick={() => void handleDelete(row)}
-                    aria-label={`${row.songTitle}の記録を削除`}
-                  >
-                    {deletingId === row.id ? '削除中…' : '削除'}
-                  </Button>
-                </div>
-                <div className="flex gap-6">
-                  <div>
-                    <div className="text-xs text-muted-foreground">実質</div>
-                    <div className="font-mono text-2xl font-bold text-primary tabular-nums">{formatScore(row.effectiveScore)}</div>
-                  </div>
-                  <div>
-                    <div className="text-xs text-muted-foreground">素点</div>
-                    <div className="font-mono text-2xl font-bold tabular-nums">{formatScore(row.rawScore)}</div>
-                  </div>
-                </div>
-                <div className="break-words text-xs text-muted-foreground">
+            <li key={row.id} className="flex items-center gap-4 py-4 lg:border-b">
+              <div className="min-w-0 flex-1 space-y-1">
+                <Link to={songPath(row.songTitle)} className="block truncate font-semibold underline-offset-4 hover:underline">
+                  {row.songTitle}
+                </Link>
+                <p className="truncate text-xs text-muted-foreground">
                   {formatDateTime(row.sungAt)}・{row.modeLabel}
                   {row.storeName ? `・${row.storeName}` : ''}
-                </div>
-              </Card>
+                </p>
+              </div>
+              <div className="flex shrink-0 flex-col items-end gap-1">
+                <span className="score text-3xl text-primary" title="実質スコア">{formatScore(row.effectiveScore)}</span>
+                <span className="text-[0.6875rem] text-muted-foreground">
+                  素点 <span className="tabular-nums">{formatScore(row.rawScore)}</span>
+                </span>
+              </div>
+              <Button
+                variant="ghost"
+                size="icon-lg"
+                className="shrink-0 text-muted-foreground hover:bg-destructive/10 hover:text-destructive"
+                disabled={deletingId !== null}
+                onClick={() => void handleDelete(row)}
+                aria-label={`${row.songTitle}の記録を削除`}
+              >
+                {deletingId === row.id ? <span className="size-4 animate-spin rounded-full border-2 border-current border-t-transparent" /> : <Trash2 />}
+              </Button>
             </li>
           ))}
         </ul>

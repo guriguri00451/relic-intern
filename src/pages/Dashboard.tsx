@@ -1,7 +1,8 @@
 import { useEffect, useMemo, useState } from 'react'
 import { Link } from 'react-router'
 import { buttonVariants } from '@/components/ui/button'
-import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
+import { Mic } from 'lucide-react'
+import { PageHeader, SectionHeading } from '@/components/layout/PageHeader'
 import { ScoreTrendChart } from '@/components/dashboard/ScoreTrendChart'
 import {
   buildChartPoints,
@@ -22,11 +23,49 @@ type LoadState =
   | { status: 'error'; message: string }
   | { status: 'ready'; sessions: SessionRow[]; scores: ScoreRow[] }
 
+const latestDateFormat = new Intl.DateTimeFormat('ja-JP', { month: 'long', day: 'numeric', weekday: 'short' })
+
 function StartSessionButton({ className }: { className?: string }) {
   return (
-    <Link to="/sessions/new" className={cn(buttonVariants({ size: 'lg' }), 'h-14 w-full text-base lg:w-auto lg:px-8', className)}>
+    <Link
+      to="/sessions/new"
+      className={cn(
+        buttonVariants({ size: 'lg' }),
+        'h-14 w-full rounded-2xl bg-foreground text-base font-semibold hover:bg-foreground/85 lg:h-11 lg:w-auto lg:rounded-full lg:px-6',
+        className,
+      )}
+    >
+      <Mic aria-hidden className="size-5" />
       来店を始める
     </Link>
+  )
+}
+
+function LatestSessionHero({ session, offsetText }: { session: SessionRow; offsetText: string }) {
+  const place = session.store_name || '店舗名なし'
+  return (
+    <section
+      aria-labelledby="latest-heading"
+      className="relative overflow-hidden rounded-3xl bg-primary px-6 py-7 text-primary-foreground lg:px-8 lg:py-8"
+    >
+      {/* ロゴの折れ線をモチーフにした背景。情報ではないので読み上げ対象外 */}
+      <svg aria-hidden viewBox="0 0 400 120" preserveAspectRatio="none" className="pointer-events-none absolute inset-x-0 bottom-0 h-16 w-full text-white/12">
+        <path d="M0 100 C 60 100, 90 40, 150 55 S 250 95, 300 50 S 370 10, 400 15" fill="none" stroke="currentColor" strokeWidth="6" strokeLinecap="round" />
+      </svg>
+      <div className="relative space-y-3">
+        <h2 id="latest-heading" className="text-sm font-medium text-white/80">直近の調子</h2>
+        <p className="text-2xl font-bold leading-snug tracking-tight [word-break:auto-phrase] lg:text-3xl">{offsetText}</p>
+        <div className="flex flex-wrap items-center gap-x-4 gap-y-2 pt-1 text-sm text-white/80">
+          <span>{latestDateFormat.format(new Date(session.started_at))}（{place}）</span>
+          <Link
+            to={`/sessions/${session.id}`}
+            className="inline-flex items-center gap-1 rounded-full bg-white/15 px-3 py-1 font-medium text-white transition-colors hover:bg-white/25 focus-visible:ring-3 focus-visible:ring-white/60 focus-visible:outline-none"
+          >
+            この来店を見る
+          </Link>
+        </div>
+      </div>
+    </section>
   )
 }
 
@@ -65,60 +104,62 @@ export function Dashboard() {
   }, [state])
 
   if (state.status === 'loading') {
-    return <p role="status" className="text-muted-foreground">読み込み中…</p>
+    return <p role="status" className="py-16 text-center text-sm text-muted-foreground">読み込み中…</p>
   }
   if (state.status === 'error' || !view) {
     return <p role="alert" className="text-destructive">{state.status === 'error' ? state.message : ''}</p>
   }
   if (state.scores.length === 0) {
     return (
-      <div className="flex flex-col items-center gap-6 py-16 text-center">
-        <h1 className="text-xl font-semibold">最初の来店を記録しよう</h1>
-        <p className="text-muted-foreground">カラオケの点数を記録すると、ここに推移が表示されるよ。</p>
-        <StartSessionButton className="max-w-sm" />
+      <div className="mx-auto flex max-w-sm flex-col items-center gap-5 py-16 text-center">
+        <img src="/logo-mark.png" alt="" className="size-20" />
+        <div className="space-y-2">
+          <h1 className="text-2xl font-bold tracking-tight">最初の来店を記録しよう</h1>
+          <p className="text-muted-foreground">カラオケの点数を記録すると、ここに推移が表示されるよ。</p>
+        </div>
+        <StartSessionButton className="lg:h-14 lg:w-full lg:rounded-2xl" />
       </div>
     )
   }
 
   return (
-    <div className="flex flex-col gap-6">
-      <StartSessionButton />
-      <div className="grid gap-6 lg:grid-cols-[2fr_1fr]">
-        <Card>
-          <CardHeader><CardTitle>実質スコアの推移（直近30件）</CardTitle></CardHeader>
-          <CardContent><ScoreTrendChart points={view.points} /></CardContent>
-        </Card>
-        <div className="flex flex-col gap-6">
-          <Card>
-            <CardHeader><CardTitle>自己ベスト</CardTitle></CardHeader>
-            <CardContent>
-              <ol className="flex flex-col gap-3">
-                {view.bests.map((best) => (
-                  <li key={best.songTitle} className="flex items-baseline justify-between gap-3">
-                    <Link to={`/songs/${encodeURIComponent(best.songTitle)}`} className="min-w-0 truncate underline-offset-4 hover:underline">
-                      {best.songTitle}
-                    </Link>
-                    <span className="shrink-0 text-right">
-                      <span className="font-mono text-lg font-bold tabular-nums text-primary">{formatScore(best.effectiveScore)}</span>
-                      <span className="ml-2 font-mono text-xs tabular-nums text-muted-foreground">素点 {formatScore(best.rawScore)}</span>
-                    </span>
-                  </li>
-                ))}
-              </ol>
-            </CardContent>
-          </Card>
-          {view.latest && (
-            <Card>
-              <CardHeader><CardTitle>直近の調子</CardTitle></CardHeader>
-              <CardContent className="flex flex-col gap-2">
-                <p>{view.latestOffsetText}</p>
-                <Link to={`/sessions/${view.latest.id}`} className="text-sm text-primary underline-offset-4 hover:underline">
-                  この来店を見る
+    <div className="flex flex-col gap-8 lg:gap-10">
+      <div className="hidden lg:block">
+        <PageHeader title="ダッシュボード" action={<StartSessionButton />} />
+      </div>
+      <div className="flex flex-col gap-4">
+        {view.latest && view.latestOffsetText && (
+          <LatestSessionHero session={view.latest} offsetText={view.latestOffsetText} />
+        )}
+        <StartSessionButton className="lg:hidden" />
+      </div>
+      <div className="grid gap-10 lg:grid-cols-[minmax(0,2fr)_minmax(0,1fr)] lg:gap-12">
+        <section>
+          <SectionHeading aside="直近30件">実質スコアの推移</SectionHeading>
+          <ScoreTrendChart points={view.points} />
+        </section>
+        <section>
+          <SectionHeading aside="実質スコア順">自己ベスト</SectionHeading>
+          <ol className="divide-y border-y">
+            {view.bests.map((best, index) => (
+              <li key={best.songTitle} className="flex items-center gap-3 py-3">
+                <span aria-hidden className={cn('score w-6 shrink-0 text-lg text-muted-foreground', index === 0 && 'text-primary')}>
+                  {index + 1}
+                </span>
+                <Link
+                  to={`/songs/${encodeURIComponent(best.songTitle)}`}
+                  className="min-w-0 flex-1 truncate font-medium underline-offset-4 hover:underline"
+                >
+                  {best.songTitle}
                 </Link>
-              </CardContent>
-            </Card>
-          )}
-        </div>
+                <span className="flex shrink-0 flex-col items-end gap-0.5">
+                  <span className="score text-2xl text-primary">{formatScore(best.effectiveScore)}</span>
+                  <span className="text-[0.6875rem] text-muted-foreground tabular-nums">素点 {formatScore(best.rawScore)}</span>
+                </span>
+              </li>
+            ))}
+          </ol>
+        </section>
       </div>
     </div>
   )

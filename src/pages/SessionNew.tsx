@@ -1,8 +1,9 @@
-import { useCallback, useEffect, useRef, useState, type ChangeEvent } from 'react'
+import { useCallback, useEffect, useRef, useState, type ChangeEvent, type ReactNode } from 'react'
+import { Camera, RotateCw } from 'lucide-react'
 import { useNavigate } from 'react-router'
 import { NativeSelect } from '@/components/session/NativeSelect'
 import { Button } from '@/components/ui/button'
-import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
+import { PageHeader } from '@/components/layout/PageHeader'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { repository } from '@/lib/repository'
@@ -119,141 +120,164 @@ export function SessionNew() {
   const canStart = isModeFormVisible && !!modeId && !isSpecialMode && !isStarting
 
   return (
-    <div className="mx-auto w-full max-w-4xl space-y-6">
-      <h1 className="text-xl font-semibold">来店を始める</h1>
-      <div className="grid gap-6 lg:grid-cols-2">
-        <Card>
-          <CardHeader>
-            <CardTitle>採点画面を撮影</CardTitle>
-          </CardHeader>
-          <CardContent className="space-y-4">
-            <div className="space-y-2">
-              <Label htmlFor="store-name">店舗名（任意）</Label>
-              <Input
-                id="store-name"
-                value={storeName}
-                maxLength={100}
-                onChange={(event) => setStoreName(event.target.value)}
-                className="h-10"
-              />
-            </div>
-            <div className="space-y-2">
-              <Label htmlFor="score-image">採点画面の写真</Label>
-              <Input
-                id="score-image"
-                type="file"
-                accept="image/*"
-                onChange={handleFileChange}
-                className="h-auto py-2"
-              />
-              <p className="text-xs text-muted-foreground">
-                写真は読み取りのために一時的に送信しますが、保存はされません。
-              </p>
-            </div>
-            {previewUrl && (
-              <img
-                src={previewUrl}
-                alt="選択した採点画面のプレビュー"
-                className="max-h-72 w-full rounded-lg border object-contain"
-              />
-            )}
-          </CardContent>
-        </Card>
+    <div className="mx-auto w-full max-w-4xl space-y-8">
+      <PageHeader title="来店を始める" meta="1曲目の採点画面を撮ると、採点モードを読み取って記録を始められます。" />
+      <div className="grid gap-8 lg:grid-cols-2 lg:gap-10">
+        <Step number={1} title="採点画面を撮影">
+          <div className="space-y-2">
+            <Label htmlFor="store-name">店舗名（任意）</Label>
+            <Input
+              id="store-name"
+              value={storeName}
+              maxLength={100}
+              placeholder="例：渋谷センター街店"
+              onChange={(event) => setStoreName(event.target.value)}
+            />
+          </div>
+          <PhotoPicker previewUrl={previewUrl} onChange={handleFileChange} />
+        </Step>
 
-        <Card>
-          <CardHeader>
-            <CardTitle>判定結果</CardTitle>
-          </CardHeader>
-          <CardContent className="space-y-4">
-            {detection.phase === 'idle' && (
-              <p className="text-sm text-muted-foreground">1曲目の採点画面を撮ると、採点モード・曲名・点数を読み取ります。</p>
-            )}
-            {detection.phase === 'detecting' && (
-              <p role="status" className="text-sm text-muted-foreground">
+        <Step number={2} title="採点モードを確認">
+          {detection.phase === 'idle' && (
+            <p className="rounded-2xl border border-dashed p-5 text-sm text-muted-foreground">
+              写真を選ぶと、ここに読み取った採点モードが表示されます。
+            </p>
+          )}
+          {detection.phase === 'detecting' && (
+            <div className="flex items-center gap-3 rounded-2xl bg-muted p-5">
+              <span aria-hidden className="size-5 animate-spin rounded-full border-2 border-primary border-t-transparent" />
+              <p role="status" className="text-sm font-medium">
                 判定中…
               </p>
-            )}
-            {detection.phase === 'error' && file && (
-              <div className="space-y-2">
-                <p role="alert" className="text-sm text-destructive">
-                  判定に失敗しました：{detection.message}
-                </p>
-                <Button variant="outline" onClick={() => void runDetection(file)}>
+            </div>
+          )}
+          {detection.phase === 'error' && file && (
+            <div className="space-y-3 rounded-2xl bg-destructive/8 p-4">
+              <p role="alert" className="text-sm text-destructive">
+                判定に失敗しました：{detection.message}
+              </p>
+              <div className="flex flex-wrap items-center gap-3">
+                <Button variant="outline" size="sm" onClick={() => void runDetection(file)}>
+                  <RotateCw />
                   再試行
                 </Button>
                 <p className="text-xs text-muted-foreground">下で採点モードを選べば、そのまま開始できます。</p>
               </div>
-            )}
-            {isModeFormVisible && (
-              <>
-                {isModeUnread && (
-                  <p role="status" className="rounded-lg bg-muted p-3 text-sm">
-                    採点モードを読み取れませんでした。下で選んでください。
-                  </p>
-                )}
-                {isSpecialMode && (
-                  <p role="alert" className="rounded-lg bg-destructive/10 p-3 text-sm text-destructive">
-                    補正対象外のモードです。記録できません（モードが違う場合は下で修正してください）。
-                  </p>
-                )}
-                <div className="space-y-2">
-                  <Label htmlFor="brand">ブランド</Label>
-                  <NativeSelect
-                    id="brand"
-                    value={brand}
-                    onChange={(event) => handleBrandChange(event.target.value as Brand)}
-                  >
-                    {BRANDS.map((value) => (
-                      <option key={value} value={value}>
-                        {BRAND_LABELS[value]}
-                      </option>
-                    ))}
-                  </NativeSelect>
-                </div>
-                <div className="space-y-2">
-                  <Label htmlFor="scoring-mode">採点モード</Label>
-                  <NativeSelect
-                    id="scoring-mode"
-                    value={modeId}
-                    onChange={(event) => handleModeChange(event.target.value as ScoringModeId | '')}
-                  >
-                    <option value="">選択してください</option>
-                    {getModesByBrand(brand).map((mode) => (
-                      <option key={mode.id} value={mode.id}>
-                        {mode.label}
-                      </option>
-                    ))}
-                  </NativeSelect>
-                </div>
-                <div className="space-y-2">
-                  <Label htmlFor="machine-model">機種（任意）</Label>
-                  <NativeSelect
-                    id="machine-model"
-                    value={machineModel}
-                    disabled={candidateModels.length === 0}
-                    onChange={(event) => setMachineModel(event.target.value)}
-                  >
-                    <option value="">未選択</option>
-                    {candidateModels.map((model) => (
-                      <option key={model} value={model}>
-                        {model}
-                      </option>
-                    ))}
-                  </NativeSelect>
-                </div>
-              </>
-            )}
-            {startError && (
-              <p role="alert" className="text-sm text-destructive">
-                {startError}
-              </p>
-            )}
-            <Button className="h-11 w-full text-base" disabled={!canStart} onClick={() => void handleStart()}>
-              {isStarting ? '開始中…' : '来店を開始'}
-            </Button>
-          </CardContent>
-        </Card>
+            </div>
+          )}
+          {isModeFormVisible && (
+            <div className="space-y-4">
+              {isModeUnread && (
+                <p role="status" className="rounded-xl bg-muted p-3 text-sm">
+                  採点モードを読み取れませんでした。下で選んでください。
+                </p>
+              )}
+              {isSpecialMode && (
+                <p role="alert" className="rounded-xl bg-destructive/8 p-3 text-sm text-destructive">
+                  補正対象外のモードです。記録できません（モードが違う場合は下で修正してください）。
+                </p>
+              )}
+              <div className="space-y-2">
+                <Label htmlFor="brand">ブランド</Label>
+                <NativeSelect
+                  id="brand"
+                  value={brand}
+                  onChange={(event) => handleBrandChange(event.target.value as Brand)}
+                >
+                  {BRANDS.map((value) => (
+                    <option key={value} value={value}>
+                      {BRAND_LABELS[value]}
+                    </option>
+                  ))}
+                </NativeSelect>
+              </div>
+              <div className="space-y-2">
+                <Label htmlFor="scoring-mode">採点モード</Label>
+                <NativeSelect
+                  id="scoring-mode"
+                  value={modeId}
+                  onChange={(event) => handleModeChange(event.target.value as ScoringModeId | '')}
+                >
+                  <option value="">選択してください</option>
+                  {getModesByBrand(brand).map((mode) => (
+                    <option key={mode.id} value={mode.id}>
+                      {mode.label}
+                    </option>
+                  ))}
+                </NativeSelect>
+              </div>
+              <div className="space-y-2">
+                <Label htmlFor="machine-model">機種（任意）</Label>
+                <NativeSelect
+                  id="machine-model"
+                  value={machineModel}
+                  disabled={candidateModels.length === 0}
+                  onChange={(event) => setMachineModel(event.target.value)}
+                >
+                  <option value="">未選択</option>
+                  {candidateModels.map((model) => (
+                    <option key={model} value={model}>
+                      {model}
+                    </option>
+                  ))}
+                </NativeSelect>
+              </div>
+            </div>
+          )}
+          {startError && (
+            <p role="alert" className="text-sm text-destructive">
+              {startError}
+            </p>
+          )}
+          <Button size="lg" className="h-14 w-full rounded-2xl" disabled={!canStart} onClick={() => void handleStart()}>
+            {isStarting ? '開始中…' : '来店を開始'}
+          </Button>
+        </Step>
       </div>
+    </div>
+  )
+}
+
+// 撮影 → モード確認 → 開始 は実際に順番がある操作なので、番号付きの手順として見せる
+function Step({ number, title, children }: { number: number; title: string; children: ReactNode }) {
+  return (
+    <section className="space-y-4">
+      <h2 className="flex items-center gap-3 text-base font-semibold">
+        <span aria-hidden className="score flex size-7 items-center justify-center rounded-full bg-foreground text-base text-background">
+          {number}
+        </span>
+        {title}
+      </h2>
+      {children}
+    </section>
+  )
+}
+
+function PhotoPicker({ previewUrl, onChange }: { previewUrl: string | null; onChange: (event: ChangeEvent<HTMLInputElement>) => void }) {
+  return (
+    <div className="space-y-2">
+      {/* input は sr-only で残し、キーボード操作とラベル関連付けを保ったまま見た目だけ大きな撮影エリアにする */}
+      <input id="score-image" type="file" accept="image/*" aria-label="採点画面の写真" onChange={onChange} className="peer sr-only" />
+      <label
+        htmlFor="score-image"
+        className="group relative flex min-h-48 cursor-pointer flex-col items-center justify-center gap-2 overflow-hidden rounded-2xl border-2 border-dashed border-input bg-muted/60 p-4 text-center transition-colors hover:border-primary/60 peer-focus-visible:border-ring peer-focus-visible:ring-3 peer-focus-visible:ring-ring/30"
+      >
+        {previewUrl ? (
+          <>
+            <img src={previewUrl} alt="選択した採点画面のプレビュー" className="max-h-72 w-full rounded-xl object-contain" />
+            <span className="text-sm font-medium text-primary">別の写真を選ぶ</span>
+          </>
+        ) : (
+          <>
+            <span className="flex size-12 items-center justify-center rounded-full bg-primary text-primary-foreground">
+              <Camera aria-hidden className="size-6" />
+            </span>
+            <span className="font-semibold">採点画面を撮る・選ぶ</span>
+            <span className="text-xs text-muted-foreground">曲名と点数が写るように撮ってください</span>
+          </>
+        )}
+      </label>
+      <p className="text-xs text-muted-foreground">写真は読み取りのために一時的に送信しますが、保存はされません。</p>
     </div>
   )
 }

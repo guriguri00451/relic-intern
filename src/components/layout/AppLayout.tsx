@@ -1,6 +1,6 @@
-import { History, LayoutDashboard, LogOut } from 'lucide-react'
+import { History, LayoutDashboard, LogOut, Mic } from 'lucide-react'
 import { useState } from 'react'
-import { NavLink, Outlet } from 'react-router'
+import { Link, NavLink, Outlet } from 'react-router'
 import { Button } from '@/components/ui/button'
 import { useAuth } from '@/lib/auth'
 import { cn } from '@/lib/utils'
@@ -9,6 +9,8 @@ const NAV_ITEMS = [
   { to: '/', label: 'ダッシュボード', icon: LayoutDashboard, end: true },
   { to: '/history', label: '履歴', icon: History, end: false },
 ]
+
+const START_SESSION_PATH = '/sessions/new'
 
 export function AppLayout() {
   const { signOut } = useAuth()
@@ -25,10 +27,13 @@ export function AppLayout() {
 
   return (
     <div className="min-h-svh bg-background">
-      <header className="sticky top-0 z-10 border-b bg-background">
+      <header className="sticky top-0 z-20 border-b bg-background/85 backdrop-blur-md">
         <div className="mx-auto flex h-14 max-w-5xl items-center gap-6 px-4">
-          <span className="font-semibold">カラオケTimes!</span>
-          <nav aria-label="メインナビゲーション" className="ml-4 hidden gap-1 lg:flex">
+          <Link to="/" className="flex items-center gap-2 rounded-md focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:outline-none">
+            <img src="/logo-mark.png" alt="" className="size-8" />
+            <span className="font-bold tracking-tight">カラオケTimes!</span>
+          </Link>
+          <nav aria-label="メインナビゲーション" className="hidden items-center gap-1 lg:flex">
             {NAV_ITEMS.map(({ to, label, end }) => (
               <NavLink
                 key={to}
@@ -36,7 +41,7 @@ export function AppLayout() {
                 end={end}
                 className={({ isActive }) =>
                   cn(
-                    'rounded-md px-3 py-1.5 text-sm text-muted-foreground hover:text-foreground',
+                    'rounded-full px-3.5 py-1.5 text-sm text-muted-foreground transition-colors hover:text-foreground',
                     isActive && 'bg-muted font-medium text-foreground',
                   )
                 }
@@ -45,7 +50,7 @@ export function AppLayout() {
               </NavLink>
             ))}
           </nav>
-          <Button variant="ghost" size="sm" className="ml-auto" onClick={handleSignOut}>
+          <Button variant="ghost" size="sm" className="ml-auto text-muted-foreground" onClick={handleSignOut}>
             <LogOut />
             ログアウト
           </Button>
@@ -57,32 +62,51 @@ export function AppLayout() {
         )}
       </header>
 
-      {/* モバイルは下部タブの高さ分だけ余白を確保 */}
-      <main className="mx-auto max-w-5xl px-4 py-6 pb-24 lg:pb-6">
+      {/* モバイルは下部タブ（＋iPhone のホームバー）の高さ分だけ余白を確保 */}
+      <main className="mx-auto max-w-5xl px-4 pt-6 pb-[calc(6.5rem+env(safe-area-inset-bottom))] lg:pt-10 lg:pb-16">
         <Outlet />
       </main>
 
+      {/* 店内で片手操作する前提なので、来店開始を親指の届く中央に置く */}
       <nav
         aria-label="メインナビゲーション"
-        className="fixed inset-x-0 bottom-0 z-10 grid grid-cols-2 border-t bg-background lg:hidden"
+        className="fixed inset-x-0 bottom-0 z-20 border-t bg-background/90 pb-[env(safe-area-inset-bottom)] backdrop-blur-md lg:hidden"
       >
-        {NAV_ITEMS.map(({ to, label, icon: Icon, end }) => (
+        <div className="mx-auto grid h-16 max-w-md grid-cols-3 items-center">
+          <MobileTab item={NAV_ITEMS[0]} />
           <NavLink
-            key={to}
-            to={to}
-            end={end}
+            to={START_SESSION_PATH}
+            aria-label="来店を始める"
             className={({ isActive }) =>
               cn(
-                'flex flex-col items-center gap-0.5 py-2 text-xs text-muted-foreground',
-                isActive && 'font-medium text-primary',
+                'mx-auto -mt-7 flex size-14 items-center justify-center rounded-full bg-primary text-primary-foreground shadow-[0_8px_20px_-6px_rgb(46_91_255/0.6)] ring-4 ring-background transition-transform active:scale-95 focus-visible:outline-none focus-visible:ring-ring/50',
+                isActive && 'bg-foreground shadow-none',
               )
             }
           >
-            <Icon className="size-5" />
-            {label}
+            <Mic className="size-6" aria-hidden />
           </NavLink>
-        ))}
+          <MobileTab item={NAV_ITEMS[1]} />
+        </div>
       </nav>
     </div>
+  )
+}
+
+function MobileTab({ item: { to, label, icon: Icon, end } }: { item: (typeof NAV_ITEMS)[number] }) {
+  return (
+    <NavLink
+      to={to}
+      end={end}
+      className={({ isActive }) =>
+        cn(
+          'flex h-full flex-col items-center justify-center gap-1 text-[0.6875rem] text-muted-foreground',
+          isActive && 'font-semibold text-primary',
+        )
+      }
+    >
+      <Icon className="size-5" aria-hidden />
+      {label}
+    </NavLink>
   )
 }
