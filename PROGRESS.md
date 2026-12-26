@@ -18,3 +18,4 @@
 | 2026-12-26 | T-005 repository | Sonnet+Opusレビュー | 第1+最終 | completed | Opus要修正(MUST2件)→修正→マージ。再レビューは指示役が差分確認で代替 |
 | 2026-12-26 | T-006 認証 | Sonnet+Opusレビュー | 第1+第2 | completed | /login 375/1280px OK。確認メールON時の案内・catch-all追加 |
 | 2026-12-26 | T-008 ダッシュボード | Sonnet | 第1 | needs-human-review | 実Supabaseが無く第2段階(スクショ)不可。人間が / を確認 |
+| 2026-12-26 | T-009 履歴・曲別推移 | Sonnet | 第1 | needs-human-review | 指示役の仕様ミス(useParamsは既にデコード済み)で二重デコード→修正済み。削除はwindow.confirm。一覧はカード形式のみ |
