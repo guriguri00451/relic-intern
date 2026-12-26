@@ -1,3 +1,4 @@
+import { FunctionsHttpError } from '@supabase/supabase-js'
 import { supabase } from './supabase'
 import { SCORING_MODES, type ScoringModeId } from './scoringModes'
 
@@ -15,6 +16,8 @@ const FUNCTION_NAME = 'analyze-score-image'
 const MAX_IMAGE_EDGE_PX = 1568
 const JPEG_QUALITY = 0.85
 const MAX_SONG_TITLE_LENGTH = 100
+const MAX_SERVER_MESSAGE_LENGTH = 200
+const NETWORK_ERROR_MESSAGE = '写真の読み取りに失敗しました。通信状況を確認して再試行してください'
 const SCORE_DECIMALS = 3
 
 const SCORING_MODE_IDS = new Set<string>(SCORING_MODES.map((mode) => mode.id))
@@ -37,6 +40,22 @@ export function parseAnalysisResponse(body: unknown): ScoreImageAnalysis {
     isSpecialMode: scoringMode === 'unsupported',
     songTitle: title || null,
     rawScore: isValidScore(rawScore) ? Number(rawScore.toFixed(SCORE_DECIMALS)) : null,
+  }
+}
+
+/**
+ * Edge Function がエラー応答で返した文言（上限到達など、画面向けに書いたもの）を取り出す。
+ * 応答が読めない・形が違うときや通信自体の失敗では、通信状況を確認してもらう文言にする
+ */
+export async function invokeErrorMessage(error: unknown): Promise<string> {
+  if (!(error instanceof FunctionsHttpError) || !(error.context instanceof Response)) return NETWORK_ERROR_MESSAGE
+  try {
+    const body: unknown = await error.context.json()
+    const message = typeof body === 'object' && body !== null ? (body as Record<string, unknown>).error : undefined
+    return typeof message === 'string' && message.length > 0 ? message.slice(0, MAX_SERVER_MESSAGE_LENGTH) : NETWORK_ERROR_MESSAGE
+  } catch {
+    // 本文が JSON でない（ゲートウェイのエラーページなど）。呼び出し元で error 自体をログに出している
+    return NETWORK_ERROR_MESSAGE
   }
 }
 
@@ -67,7 +86,7 @@ export async function analyzeScoreImage(image: File): Promise<ScoreImageAnalysis
   const { data, error } = await supabase.functions.invoke(FUNCTION_NAME, { body: payload })
   if (error) {
     console.error('[scoreImageAnalysis] invoke failed', error)
-    throw new Error('写真の読み取りに失敗しました。通信状況を確認して再試行してください', { cause: error })
+    throw new Error(await invokeErrorMessage(error), { cause: error })
   }
   return parseAnalysisResponse(data)
 }

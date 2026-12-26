@@ -57,7 +57,11 @@
 
 ## 写真の読み取り（Claude）
 
-- 採点画面の写真1枚から「採点モード・曲名・点数」を読み取る。`src/lib/scoreImageAnalysis.ts` の `analyzeScoreImage(image: File)` → Edge Function `analyze-score-image` → Claude（`claude-opus-5-5`）
+- 採点画面の写真1枚から「採点モード・曲名・点数」を読み取る。`src/lib/scoreImageAnalysis.ts` の `analyzeScoreImage(image: File)` → Edge Function `analyze-score-image` → Claude（`claude-haiku-5-5`）
+  - 実写真16枚での実測（2026-12-26）: 点数 16/16、曲名 15/16（外した1枚は予約曲のポップアップが曲名欄に重なっていた）、約0.07円/回・2〜6秒
+  - DAM はモード名が画面に出ないことが多く、最初は精密採点Ai を全て Ai Heart と誤判定した。プロンプトに見分け方（ハートボーナス・6角形レーダー ↔ Ai感性ボーナス・5角形）を足して 7/7
+  - 端末内 OCR（tesseract.js）も試したが、自動入力できたのは点数だけで 7/16、曲名は読めず、対応モードごとに作り込みが要るため不採用
+- 1ユーザー1日50回まで（日本時間で区切る）。`consume_image_analysis_quota()` を Claude を呼ぶ前に Edge Function から呼ぶ。上限に達したら 429 で手入力を促す
 - 来店開始: 1曲目の写真で採点モードを仮決定（ユーザーが修正・候補機種を任意選択）。読み取った曲名・点数はセッション画面の入力欄に引き継ぐ。`unsupported`（対象外モード）なら「補正対象外のモードです」と表示して記録させない。読み取り失敗時も手動でモードを選べば開始できる
 - セッション画面: 「写真から読み取る」で曲名・点数を入力欄に入れ、ユーザーが確認して追加。セッションと違うモードの写真なら警告
 - 画像はクライアントで長辺 1568px の JPEG に縮小して送るだけで、保存しない

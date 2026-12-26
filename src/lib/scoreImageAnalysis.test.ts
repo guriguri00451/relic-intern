@@ -2,7 +2,8 @@ import { describe, expect, it, vi } from 'vitest'
 
 vi.mock('./supabase', () => ({ supabase: {} }))
 
-import { parseAnalysisResponse } from './scoreImageAnalysis'
+import { FunctionsHttpError } from '@supabase/supabase-js'
+import { invokeErrorMessage, parseAnalysisResponse } from './scoreImageAnalysis'
 
 describe('parseAnalysisResponse', () => {
   it('returns all fields for a fully readable response', () => {
@@ -44,5 +45,31 @@ describe('parseAnalysisResponse', () => {
 
   it('throws a specific error for a non-object response', () => {
     expect(() => parseAnalysisResponse(null)).toThrow('読み取り結果の形式が正しくありません')
+  })
+})
+
+describe('invokeErrorMessage', () => {
+  const networkMessage = '写真の読み取りに失敗しました。通信状況を確認して再試行してください'
+
+  it('shows the message returned by the function, such as the daily limit', async () => {
+    const response = new Response(JSON.stringify({ error: '今日の写真読み取りの上限（50回）に達しました。' }), { status: 429 })
+    expect(await invokeErrorMessage(new FunctionsHttpError(response))).toBe('今日の写真読み取りの上限（50回）に達しました。')
+  })
+
+  it('falls back to the network message when the body is not JSON', async () => {
+    expect(await invokeErrorMessage(new FunctionsHttpError(new Response('<html>', { status: 502 })))).toBe(networkMessage)
+  })
+
+  it('falls back to the network message when the body has no error text', async () => {
+    expect(await invokeErrorMessage(new FunctionsHttpError(new Response('{}', { status: 500 })))).toBe(networkMessage)
+  })
+
+  it('falls back to the network message for a fetch failure', async () => {
+    expect(await invokeErrorMessage(new TypeError('Failed to fetch'))).toBe(networkMessage)
+  })
+
+  it('truncates an overly long message', async () => {
+    const response = new Response(JSON.stringify({ error: 'あ'.repeat(300) }), { status: 400 })
+    expect(await invokeErrorMessage(new FunctionsHttpError(response))).toHaveLength(200)
   })
 })
