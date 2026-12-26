@@ -15,3 +15,6 @@
 - [COULD] user_id の FK に `on delete cascade` なし
 - [COULD] scores.user_id と session の user_id 一致を複合 FK で保証
 - [NIT] ポリシーの `auth.uid()` を `(select auth.uid())` に
+| 2026-12-26 | T-005 repository | Sonnet+Opusレビュー | 第1+最終 | completed | Opus要修正(MUST2件)→修正→マージ。再レビューは指示役が差分確認で代替 |
+| 2026-12-26 | T-006 認証 | Sonnet+Opusレビュー | 第1+第2 | completed | /login 375/1280px OK。確認メールON時の案内・catch-all追加 |
+| 2026-12-26 | T-008 ダッシュボード | Sonnet | 第1 | needs-human-review | 実Supabaseが無く第2段階(スクショ)不可。人間が / を確認 |
