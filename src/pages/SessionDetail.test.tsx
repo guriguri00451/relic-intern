@@ -14,10 +14,14 @@ vi.mock('@/lib/repository', () => ({
   },
 }))
 
+vi.mock('@/lib/scoreImageAnalysis', () => ({ analyzeScoreImage: vi.fn() }))
+
 import { repository } from '@/lib/repository'
+import { analyzeScoreImage } from '@/lib/scoreImageAnalysis'
 import { SessionDetail } from './SessionDetail'
 
 const repo = vi.mocked(repository)
+const analyze = vi.mocked(analyzeScoreImage)
 
 const ongoing: SessionRow = {
   id: 's1',
@@ -41,9 +45,9 @@ function scoreRow(id: string, songTitle: string, rawScore: number, sessionId = '
   }
 }
 
-async function renderPage() {
+async function renderPage(state?: unknown) {
   render(
-    <MemoryRouter initialEntries={['/sessions/s1']}>
+    <MemoryRouter initialEntries={[{ pathname: '/sessions/s1', state }]}>
       <Routes>
         <Route path="/sessions/:id" element={<SessionDetail />} />
       </Routes>
@@ -57,7 +61,20 @@ beforeEach(() => {
   repo.getSession.mockResolvedValue(ongoing)
   repo.listSessions.mockResolvedValue([ongoing])
   repo.listScores.mockResolvedValue([])
+  analyze.mockReset()
 })
+
+async function choosePhoto() {
+  await act(async () => {
+    fireEvent.change(screen.getByLabelText('採点画面の写真'), {
+      target: { files: [new File(['x'], 'a.jpg', { type: 'image/jpeg' })] },
+    })
+  })
+}
+
+function inputValue(label: string) {
+  return (screen.getByLabelText(label) as HTMLInputElement).value
+}
 
 afterEach(cleanup)
 
@@ -141,5 +158,38 @@ describe('SessionDetail', () => {
     repo.listScores.mockResolvedValue([scoreRow('c0', '曲A', 80, 's0'), scoreRow('c1', '曲A', 90)])
     await renderPage()
     expect(screen.getByText('補正込みで自己ベスト更新！')).toBeTruthy()
+  })
+
+  it('prefills the form with the first song passed from the new-session page', async () => {
+    await renderPage({ songTitle: '曲A', rawScore: 93.457 })
+    expect([inputValue('曲名'), inputValue('点数（0〜100）')]).toEqual(['曲A', '93.457'])
+  })
+
+  it('fills song title and score from a photo', async () => {
+    analyze.mockResolvedValue({ scoringMode: 'dam_ai', isSpecialMode: false, songTitle: '曲B', rawScore: 88.5 })
+    await renderPage()
+    await choosePhoto()
+    expect([inputValue('曲名'), inputValue('点数（0〜100）')]).toEqual(['曲B', '88.5'])
+  })
+
+  it('warns when the photo shows a different scoring mode than the session', async () => {
+    analyze.mockResolvedValue({ scoringMode: 'dam_dx_g', isSpecialMode: false, songTitle: '曲B', rawScore: 88.5 })
+    await renderPage()
+    await choosePhoto()
+    expect(screen.getByText(/写真の採点モード（精密採点DX-G）がこの来店のモードと違います/)).toBeTruthy()
+  })
+
+  it('asks for manual input when the score could not be read', async () => {
+    analyze.mockResolvedValue({ scoringMode: 'dam_ai', isSpecialMode: false, songTitle: '曲B', rawScore: null })
+    await renderPage()
+    await choosePhoto()
+    expect(screen.getByText('点数を読み取れませんでした。入力してください。')).toBeTruthy()
+  })
+
+  it('shows the analysis error when reading the photo fails', async () => {
+    analyze.mockRejectedValue(new Error('写真の読み取りに失敗しました'))
+    await renderPage()
+    await choosePhoto()
+    expect(screen.getByRole('alert').textContent).toBe('写真の読み取りに失敗しました')
   })
 })
